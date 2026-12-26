@@ -16,15 +16,18 @@ use embassy_stm32::Config;
 use edrv_st7735::{Display160x80Type2, ST7735};
 use embedded_graphics::{
     framebuffer::{buffer_size, Framebuffer}, 
-    pixelcolor::{raw::{LittleEndian, RawU16}, Rgb565}, 
+    pixelcolor::{raw::{LittleEndian, BigEndian, RawU16}, Rgb565}, 
     prelude::*,
     mono_font::{ascii::FONT_8X13, MonoTextStyle},
     primitives::{Circle, PrimitiveStyle, Rectangle},
     text::Text,
 };
 
-type FramebufferType = Framebuffer<Rgb565, RawU16, LittleEndian, 160, 80, { buffer_size::<Rgb565>(160, 80) }>;
+type FramebufferType = Framebuffer<Rgb565, RawU16, BigEndian, 160, 80, { buffer_size::<Rgb565>(160, 80) }>;
 static SHARED_FB: StaticCell<Mutex<CriticalSectionRawMutex, FramebufferType>> = StaticCell::new();
+
+const IMAGE_WIDTH: u16 = 86;
+const IMAGE_HEIGHT: u16 = 64;
 
 #[embassy_executor::main]
 async fn main(_spawner: Spawner) {
@@ -100,6 +103,21 @@ async fn main(_spawner: Spawner) {
                 .into_styled(style_circ)
                 .draw(&mut *fb_guard)
                 .unwrap();
+
+            let image_raw: embedded_graphics::image::ImageRaw<Rgb565, LittleEndian> =
+                embedded_graphics::image::ImageRaw::new(
+                    include_bytes!("../../assets/ferris.raw"),
+                    IMAGE_WIDTH as u32,
+                );
+
+            let image = embedded_graphics::image::Image::new(
+                &image_raw, 
+                Point {
+                    x: (160 - IMAGE_WIDTH as i32) / 2,
+                    y: (80 - IMAGE_HEIGHT as i32) / 2,
+                }
+            );
+            image.draw(&mut *fb_guard).unwrap();
         }
 
         {
